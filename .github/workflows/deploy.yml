@@ -21,3 +21,4 @@ jobs:
 
           script: |
             /home/deploy/deploy.sh
+            
