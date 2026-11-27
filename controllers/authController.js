@@ -1,7 +1,7 @@
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const otpService = require('../services/otpService');
+const { sendOtpViaFast2Sms, generateOTP } = require('../services/otpService');
 const NotificationSettings = require('../models/NotificationSettings');
 const asyncHandler = require('express-async-handler');
 
@@ -29,7 +29,7 @@ const sendAdminNotification = (req, message, data = {}) => {
 
 exports.signup = asyncHandler(async (req, res) => {
   const { mobileNumber } = req.body;
-  
+
 
   if (!mobileNumber) {
     return res.status(400).json({
@@ -48,11 +48,9 @@ exports.signup = asyncHandler(async (req, res) => {
   }
 
   // Static OTP for testing
-  const otp = '1111';
+  const otp = generateOTP(); // 4-digit OTP
 
-  const otpExpiry =
-    Date.now() +
-    (process.env.OTP_EXPIRY_MINUTES || 5) * 60 * 1000;
+  const otpExpiry = Date.now() + (process.env.OTP_EXPIRY_MINUTES || 5) * 60 * 1000;
 
   if (user) {
     user.otp = otp;
@@ -70,17 +68,12 @@ exports.signup = asyncHandler(async (req, res) => {
   await user.save();
 
   // SMS Service Disabled Temporarily
-  // const otpSent = await otpService.sendOTP(mobileNumber, otp);
-  // if (!otpSent) {
-  //   return res.status(500).json({
-  //     status: 'error',
-  //     message: 'Failed to send OTP. Please try again.'
-  //   });
-  // }
+  const sendOtp = await sendOtpViaFast2Sms(mobileNumber, otp, 'SIGNUP');
 
-  res.status(201).json({
+  res.status(200).json({
     status: 'success',
-    message: 'OTP generated successfully. Use 111111 for verification.'
+    message: 'OTP sent successfully.',
+    otp_data: sendOtp,
   });
 });
 
@@ -199,7 +192,7 @@ exports.completeProfile = async (req, res) => {
     if (user.role === "Buyer") {
       adminTitle = "New Buyer Registered 🛍️";
       adminMessage = `Buyer "${user.name}" has completed registration.`;
-    } 
+    }
     else if (user.role === "Vendor") {
       adminTitle = "New Vendor Registered 🏪";
       adminMessage = `Vendor "${user.name}" has completed registration.`;
@@ -257,10 +250,6 @@ exports.login = async (req, res) => {
         message: "User not found or not verified.",
       });
     }
-
-    console.log("✅ User ID:", user._id.toString());
-    console.log("✅ isVerified:", user.isVerified);
-    console.log("✅ role:", user.role);
 
     // Vendor verification check
     if (user.role === "Vendor" && !user.isApproved) {
@@ -340,26 +329,23 @@ exports.requestOtpLogin = asyncHandler(async (req, res) => {
     }
 
     // Generate OTP (temporarily disabled)
-    // const otp = otpService.generateOTP();
+    const otp = generateOTP();
 
-    const otp = "1111";
-
-    const otpExpiry =
-      Date.now() +
-      (process.env.OTP_EXPIRY_MINUTES || 5) * 60 * 1000;
+    const otpExpiry = Date.now() + (process.env.OTP_EXPIRY_MINUTES || 5) * 60 * 1000;
 
     user.otp = otp;
     user.otpExpiry = otpExpiry;
     await user.save();
 
     // Temporarily disabled OTP sending
-    // const sent = await otpService.sendOTP(mobileNumber, otp);
-    // if (!sent) {
-    //   return res.status(500).json({
-    //     status: 'error',
-    //     message: 'Failed to send OTP. Please try again.'
-    //   });
-    // }
+    const sent = await sendOtpViaFast2Sms(mobileNumber, otp, 'LOGIN');
+
+    if (!sent) {
+      return res.status(500).json({
+        status: 'error',
+        message: 'Failed to send OTP. Please try again.'
+      });
+    }
 
     return res.status(200).json({
       status: 'success',
@@ -398,12 +384,7 @@ exports.verifyOtpLogin = asyncHandler(async (req, res) => {
     }
 
     // Validate OTP
-    if (
-      !user.otp ||
-      user.otp !== otp ||
-      !user.otpExpiry ||
-      user.otpExpiry < Date.now()
-    ) {
+    if (!user.otp || user.otp !== otp || !user.otpExpiry || user.otpExpiry < Date.now()) {
       return res.status(400).json({
         status: "error",
         message: "Invalid or expired OTP.",
@@ -484,12 +465,21 @@ exports.forgotPassword = async (req, res) => {
 
     // TODO: send SMS here
 
+    const sent = await sendOtpViaFast2Sms(mobileNumber, otp, 'FORGOT_PASSWORD');
+
+    if (!sent) {
+      return res.status(500).json({
+        status: "error",
+        message: "Failed to send OTP. Please try again."
+      });
+    }
+
     return res.status(200).json({
       status: "success",
       message: "OTP sent successfully.",
       otp, // Dev only—remove in production
     });
-    
+
   } catch (err) {
     return res.status(500).json({
       status: "error",
@@ -585,7 +575,6 @@ exports.NewPassword = async (req, res) => {
 };
 
 
-
 // --- Admin Controllers ---
 exports.adminSignup = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body;
@@ -625,18 +614,26 @@ exports.adminSignup = asyncHandler(async (req, res) => {
 
 exports.adminLogin = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
+
   if (!email || !password)
     return res.status(400).json({ success: false, message: 'Email and password are required.' });
+
   const user = await User.findOne({ email });
+
   if (!user)
     return res.status(401).json({ success: false, message: 'Invalid credentials.' });
+
   if (user.role !== 'Admin')
     return res.status(403).json({ success: false, message: 'Access denied. Not an admin.' });
+
   // Compare password using bcrypt
   const isMatch = await bcrypt.compare(password, user.password);
+
   if (!isMatch)
     return res.status(401).json({ success: false, message: 'Invalid password' });
+
   const token = generateToken(user);
+
   res.status(200).json({
     success: true,
     message: 'Admin login successful.',
@@ -686,7 +683,7 @@ exports.adminRequestPasswordOtp = asyncHandler(async (req, res) => {
     // ✅ 4-digit OTP
     const otp = Math.floor(1000 + Math.random() * 9000).toString();
 
-      // ✅ Send OTP via email 
+    // ✅ Send OTP via email 
     await sendEmailOtp(email, otp, user.name);
 
     user.passwordResetOtp = otp;

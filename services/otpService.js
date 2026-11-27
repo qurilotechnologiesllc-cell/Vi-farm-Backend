@@ -4,42 +4,33 @@ require("dotenv").config();
 /**
  * Generate OTP (4-digit)
  */
-exports.generateOTP = () =>
-  Math.floor(1000 + Math.random() * 9000).toString();
+exports.generateOTP = () => Math.floor(1000 + Math.random() * 9000).toString();
 
-/**
- * Send OTP via Autobysms API
- */
-exports.sendOTP = async (mobile, otp) => {
+
+// 1. SEND OTP (Fast2SMS khud OTP generate aur store karega)
+exports.sendOtpViaFast2Sms = async (mobile, otp, type = "LOGIN") => {
   try {
-    const API_KEY = process.env.AUTOBYSMS_API_KEY;
-    const SENDER_ID = process.env.AUTOBYSMS_SENDER_ID;
-    const TEMPLATE_ID = process.env.AUTOBYSMS_TEMPLATE_ID;
+    let phone = mobile.toString().trim().replace(/^\+?91/, "");
 
-    let phone = mobile;
-    if (phone.startsWith("+91")) phone = phone.slice(3);
-    if (phone.length === 10) phone = "91" + phone;
+    let messageId = process.env.FAST2SMS_LOGIN_MSG_ID;
+    if (type === "SIGNUP") messageId = process.env.FAST2SMS_SIGNUP_MSG_ID;
+    if (type === "FORGOT_PASSWORD") messageId = process.env.FAST2SMS_FORGOT_MSG_ID;
 
-    const message = encodeURIComponent(`Your OTP is ${otp} SELECTIAL`);
-    const apiUrl = `https://sms.autobysms.com/app/smsapi/index.php?key=${API_KEY}&campaign=0&routeid=9&type=text&contacts=${phone}&senderid=${SENDER_ID}&msg=${message}&template_id=${TEMPLATE_ID}`;
+    const response = await axios.get("https://www.fast2sms.com/dev/bulkV2", {
+      params: {
+        authorization: process.env.FAST2SMS_API_KEY,
+        route: "dlt",
+        sender_id: process.env.FAST2SMS_SENDER_ID,
+        message: messageId,
+        variables_values: otp,
+        flash: 0,
+        numbers: phone,
+      },
+    });
 
-    const response = await axios.get(apiUrl);
-
-
-    if (
-      response.data?.status === "OK" ||
-      response.data?.type === "SUCCESS" ||
-      (typeof response.data === "string" && response.data.includes("SUCCESS"))
-    ) {
-      return true;
-    } else {
-      console.error("❌ SMS sending failed:", response.data);
-      return false;
-    }
+    return response.data;
   } catch (error) {
-    console.error("❌ OTP sending error:", error.message);
-    if (error.response) console.error("API Error Response:", error.response.data);
-    return false;
+    console.error("Send OTP Error:", error.response?.data || error.message);
+    throw error;
   }
 };
-//ggiu
