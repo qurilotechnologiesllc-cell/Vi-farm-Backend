@@ -465,14 +465,14 @@ exports.forgotPassword = async (req, res) => {
 
     // TODO: send SMS here
 
-    const sent = await sendOtpViaFast2Sms(mobileNumber, otp, 'FORGOT_PASSWORD');
+    // const sent = await sendOtpViaFast2Sms(mobileNumber, otp, 'FORGOT_PASSWORD');
 
-    if (!sent) {
-      return res.status(500).json({
-        status: "error",
-        message: "Failed to send OTP. Please try again."
-      });
-    }
+    // if (!sent) {
+    //   return res.status(500).json({
+    //     status: "error",
+    //     message: "Failed to send OTP. Please try again."
+    //   });
+    // }
 
     return res.status(200).json({
       status: "success",
