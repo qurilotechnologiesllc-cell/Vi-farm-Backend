@@ -3588,6 +3588,61 @@ const saveDeliveryAddress = asyncHandler(async (req, res) => {
   });
 });
 
+const getDeliveryPreference = asyncHandler(async (req, res) => {
+  const userId = req.user._id;
+
+  const pref = await DeliveryPreference.findOne({ user: userId })
+    .populate("addressId")
+    .lean();
+
+  // Preference hi nahi hai, ya address select nahi kiya
+  if (!pref || !pref.addressId) {
+    return res.status(200).json({
+      success: true,
+      addressId: null,
+      address: null,
+      deliveryType: pref?.deliveryType ?? null,
+    });
+  }
+
+  const addr = pref.addressId; // populated Address document
+
+  // Frontend ke formatAddress jaisa hi format
+  const formattedAddress = [
+    addr.houseNumber,
+    addr.locality,
+    addr.city,
+    addr.district,
+    addr.state,
+    addr.pinCode,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const address = {
+    id: addr._id,
+    isDefault: addr.isDefault,
+    formattedAddress,
+    pinCode: addr.pinCode,
+    houseNumber: addr.houseNumber,
+    street: addr.street,
+    locality: addr.locality,
+    city: addr.city,
+    district: addr.district,
+    state: addr.state,
+    location: addr.location,
+    createdAt: addr.createdAt,
+    updatedAt: addr.updatedAt,
+  };
+
+  return res.status(200).json({
+    success: true,
+    addressId: addr._id, // frontend isi ko check karta hai
+    address,
+    deliveryType: pref.deliveryType,
+  });
+});
+
 const applyCouponToCart = asyncHandler(async (req, res) => {
   const { code } = req.body;
   const userId = req.user._id;
@@ -5870,7 +5925,7 @@ const updateBuyerLocation = asyncHandler(async (req, res) => {
       });
     }
 
-    await User.findByIdAndUpdate({_id: req.user._id}, {$set: {location: {type: "Point", coordinates: [longitude, latitude]}}})
+    await User.findByIdAndUpdate({ _id: req.user._id }, { $set: { location: { type: "Point", coordinates: [longitude, latitude] } } })
 
     // 2️⃣ Find address
     const address = await Address.findOne({ user: req.user._id });
@@ -7741,6 +7796,7 @@ module.exports = {
   updateCartItemQuantity,
   placeOrder,
   saveDeliveryAddress,
+  getDeliveryPreference,
   getBuyerOrders,
   getWishlist,
   addToWishlist,

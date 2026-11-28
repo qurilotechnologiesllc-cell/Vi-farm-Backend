@@ -37,6 +37,7 @@ const {
   getProductById,
   setDeliveryType,
   saveDeliveryAddress,
+  getDeliveryPreference,
   getOrderDetails,
   startCheckout,
   getHighlightedCoupon,
@@ -88,8 +89,8 @@ router.get('/categories', getCategories);
 
 router.get('/donation', getDonationsReceived);
 
-router.use(authMiddleware); 
-router.get('/local-best', getLocalBestProducts); 
+router.use(authMiddleware);
+router.get('/local-best', getLocalBestProducts);
 
 // ---------------------------------------------------------------------
 // 2. BUYER AUTHORIZED ROUTES 
@@ -100,7 +101,7 @@ router.use(authorizeRoles('Buyer'));
 router.get('/home', getHomePageData);
 router.get('/products/filters', getFilteredProducts);
 router.get('/products/by-category', getProductsByCategory);
-router.get('/products/variety', getProductsByVariety );
+router.get('/products/variety', getProductsByVariety);
 
 router.get('/products/search', searchProductsByName);
 router.get('/vendors-near-you', getVendorsNearYou);
@@ -121,18 +122,18 @@ router.get('/smart-picks', getSmartPicks);
 router.get('/vendor/:vendorId', getVendorProfileForBuyer);
 
 // Static Pages (Auth & Buyer Role required)
-router.get('/static-page/:pageName', getStaticPageContent); 
+router.get('/static-page/:pageName', getStaticPageContent);
 
 
 // --- Cart, Checkout & Orders ---
 router.get('/cart', getCartItems);
- router.post('/cart/selectVendor', selectVendorInCart);
+router.post('/cart/selectVendor', selectVendorInCart);
 
 router.post('/cart/add', addItemToCart);
 router.delete('/cart/:id', removeItemFromCart);
 router.put('/cart/:id/quantity', updateCartItemQuantity);
-router.post('/cart/apply-coupon', applyCouponToCart); 
-router.post('/pickuporder', placePickupOrder );
+router.post('/cart/apply-coupon', applyCouponToCart);
+router.post('/pickuporder', placePickupOrder);
 
 router.get('/checkout', reviewOrder);
 router.post('/orders/place', placeOrder);
@@ -140,11 +141,12 @@ router.get('/orders', getBuyerOrders);
 router.get('/orders/:orderId', getOrderDetails);
 router.post('/orders/:orderId/reorder', reorder);
 router.post('/orders/verify-payment', verifyPayment);
-router.put('/:orderId/mark-paid',  markOrderPaid);
+router.put('/:orderId/mark-paid', markOrderPaid);
 
 // Payment & Coupon
 router.post('/delivery-type', setDeliveryType);
 router.post('/delivery/address', saveDeliveryAddress);
+router.get("/delivery/address", getDeliveryPreference);
 
 router.get('/coupons/available', getAvailableCouponsForBuyer);
 router.get('/coupons/product/:productId', getCouponsByProductId);
@@ -155,15 +157,15 @@ router.get("/cart/delivery-charge", getDeliveryChargeController);
 
 // --- Wishlist (RESTful path) ---
 router.get('/wishlist', getWishlist);
-router.post('/wishlist/add', addToWishlist); 
-router.delete('/wishlist/:productId', removeFromWishlist); 
+router.post('/wishlist/add', addToWishlist);
+router.delete('/wishlist/:productId', removeFromWishlist);
 
 // --- Reviews ---
 router.get('/reviews/product/:productId', getReviewsForProduct); // Path clearer
 router.get('/products/:productId/reviews', getProductReviews);
 
 
-router.post('/reviews/:productId', upload.array('images', 5), writeReview); 
+router.post('/reviews/:productId', upload.array('images', 5), writeReview);
 router.put('/reviews/:reviewId', upload.array('images', 5), updateReview); // Removed redundant authMiddleware
 router.delete('/reviews/:reviewId', deleteReview); // Removed redundant authMiddleware
 
@@ -175,7 +177,7 @@ router.get('/addresses', getAddresses);
 router.get('/location', getBuyerlocation); // ✅ New route to get only buyer's addresses
 router.post('/addresses', addAddress);
 router.put('/addresses/:id', updateAddress);  // Update address by ID (supports 'profile' or normal address)
-router.delete('/addresses/:id',  deleteAddress); // ✅ DELETE route
+router.delete('/addresses/:id', deleteAddress); // ✅ DELETE route
 
 router.put('/addresses/:id/default', setDefaultAddress);
 
@@ -187,8 +189,8 @@ router.post("/pickup-slot/select", selectPickupSlot);
 
 // --- Profile & Settings ---
 router.route('/profile')
-    .get(getBuyerProfile)
-    .put(upload.single('profilePicture'), updateBuyerProfile);
+  .get(getBuyerProfile)
+  .put(upload.single('profilePicture'), updateBuyerProfile);
 
 router.put('/location', updateBuyerLocation);
 router.put('/language', updateBuyerLanguage);
