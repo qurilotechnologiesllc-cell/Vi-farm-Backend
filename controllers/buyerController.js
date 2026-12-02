@@ -2720,11 +2720,17 @@ const getCartItems = asyncHandler(async (req, res) => {
   }
 });
 
+
 const setDeliveryType = asyncHandler(async (req, res) => {
   const userId = req.user._id;
-  const { deliveryType, addressId, pickupSlot } = req.body;
 
-  // 1️⃣ Validate delivery type
+  const {
+    deliveryType,
+    addressId,
+    pickupSlot,
+  } = req.body;
+
+  // 1. Validate delivery type
   if (!["Pickup", "Delivery"].includes(deliveryType)) {
     return res.status(400).json({
       success: false,
@@ -2732,51 +2738,51 @@ const setDeliveryType = asyncHandler(async (req, res) => {
     });
   }
 
-  let updateData = {
+  // 2. Validate pickup slot for BOTH delivery types
+  if (
+    !pickupSlot?.date ||
+    !pickupSlot?.startTime ||
+    !pickupSlot?.endTime
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Pickup slot requires date, startTime & endTime.",
+    });
+  }
+
+  // 3. Validate address for Delivery only
+  if (deliveryType === "Delivery" && !addressId) {
+    return res.status(400).json({
+      success: false,
+      message: "addressId is required for Delivery.",
+    });
+  }
+
+  // 4. Prepare update data
+  const updateData = {
     user: userId,
     deliveryType,
+    pickupSlot: {
+      date: pickupSlot.date,
+      startTime: pickupSlot.startTime,
+      endTime: pickupSlot.endTime,
+    },
+    addressId: deliveryType === "Delivery" ? addressId : null,
   };
 
-  // 2️⃣ If Delivery → MUST have addressId
-  if (deliveryType === "Delivery") {
-    if (!addressId) {
-      return res.status(400).json({
-        success: false,
-        message: "addressId required for Delivery.",
-      });
-    }
-
-    updateData.addressId = addressId;
-    updateData.pickupSlot = null; // ❌ clear pickup slot if previously saved
-  }
-
-  // 3️⃣ If Pickup → MUST have pickupSlot
-  if (deliveryType === "Pickup") {
-    if (
-      !pickupSlot ||
-      !pickupSlot.date ||
-      !pickupSlot.startTime ||
-      !pickupSlot.endTime
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Pickup slot requires date, startTime & endTime.",
-      });
-    }
-
-    updateData.pickupSlot = pickupSlot;
-    updateData.addressId = null; // ❌ clear addressId if previously saved
-  }
-
-  // 4️⃣ Save in database (upsert)
+  // 5. Save preference
   const preference = await DeliveryPreference.findOneAndUpdate(
     { user: userId },
     { $set: updateData },
-    { new: true, upsert: true },
+    {
+      new: true,
+      upsert: true,
+      runValidators: true,
+    }
   );
 
-  // 5️⃣ Send Response
-  res.json({
+  // 6. Response
+  return res.status(200).json({
     success: true,
     message: "Delivery preference saved successfully.",
     data: preference,
